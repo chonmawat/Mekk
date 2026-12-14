@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบสตรีมมิงและจัดการคลังเพลงออนไลน์ | โรงเรียนท่าบ่อ</title>
+    
+    <!-- Google Fonts: Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Google Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- SweetAlert2 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    },
+                    fontSize: {
+                        'xxs': '0.65rem',
+                        'xs': '0.75rem',   // 12px ฐานหลักกะทัดรัด
+                        'sm': '0.8125rem', // 13px
+                        'base': '0.875rem' // 14px
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* ตั้งค่าพื้นฐานและขนาดตัวอักษรที่เล็กกะทัดรัดตามโจทย์ */
+        body {
+            font-family: 'Prompt', sans-serif;
+            font-size: 12px;
+            overflow-x: hidden;
+            background-color: #f8fafc;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Interactive Motion & Transitions */
+        .sidebar-transition {
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .content-transition {
+            transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* เอฟเฟกต์คลื่นเสียงตอนเล่นเพลง */
+        .equalizer-bar {
+            width: 3px;
+            background: #ec4899;
+            border-radius: 2px;
+            animation: equalize 0.8s infinite alternate ease-in-out;
+        }
+        .equalizer-bar:nth-child(2) { animation-delay: 0.2s; background: #a855f7; }
+        .equalizer-bar:nth-child(3) { animation-delay: 0.4s; background: #6366f1; }
+        .equalizer-bar:nth-child(4) { animation-delay: 0.1s; background: #ec4899; }
+        .paused .equalizer-bar {
+            animation-play-state: paused;
+            height: 4px !important;
+        }
+        @keyframes equalize {
+            0% { height: 4px; }
+            100% { height: 16px; }
+        }
+
+        /* Gradient Themes */
+        .bg-sidebar-gradient {
+            background: linear-gradient(180deg, #4f46e5 0%, #9333ea 52%, #ec4899 100%);
+        }
+        .bg-topbar-gradient {
+            background: linear-gradient(90deg, #4338ca 0%, #7e22ce 55%, #db2777 100%);
+        }
+    </style>
+</head>
+<body class="text-slate-700 antialiased selection:bg-purple-200 selection:text-purple-900">
+
+    <!-- Mobile Backdrop Overlay -->
+    <div id="mobileOverlay" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden md:hidden backdrop-blur-xs transition-opacity"></div>
+
+    <!-- SIDEBAR (Fixed เสมอ ไม่มี md:relative เพื่อไม่ให้เกิดช่องว่างส่วนเกิน) -->
+    <aside id="sidebar" class="fixed top-0 left-0 z-40 h-screen w-64 bg-sidebar-gradient text-white shadow-xl sidebar-transition flex flex-col justify-between -translate-x-full md:translate-x-0">
+        <div>
+            <!-- Logo & System Name (จัดกึ่งกลางบน-ล่าง และใช้ object-contain) -->
+            <div id="sidebarHeader" class="p-4 border-b border-white/15 flex flex-col items-center justify-center text-center transition-all duration-300">
+                <div id="logoContainer" class="w-14 h-14 bg-white/95 rounded-2xl p-1.5 shadow-md flex items-center justify-center transition-all duration-300">
+                    <img id="sidebarLogo" 
+                         src="https://lh7-us.googleusercontent.com/sitesv-images-rt/APXyLQcAgIkANUrdFZ4XhMYb5osEK1xCik8vmaP9D1HbWtEUXU0aq_oAZfoTsmJ-71sNfoQ7vVlU4BoURK7yGxR15nb0Faytd8KnKM1bU9-oS6yWXnZSoxyLM0Rx4SJnagmdnxf0VQ19GM4Uz5uTiIrTsaR-0BJhibSyaFvzABuSIDX49B_080tAl30R5sR7TI901DV5uD4RToAxZWeYyFI1uDJQAuR26Qz3rmStPfjQZ2w=w1280" 
+                         alt="โลโก้ระบบ" 
+                         onerror="this.src='https://placehold.co/100x100/6366f1/ffffff?text=MUSIC'"
+                         class="w-full h-full object-contain">
+                </div>
+                <div id="systemTitleBox" class="mt-2.5 transition-all duration-200">
+                    <h1 class="font-bold text-sm tracking-wide text-white drop-shadow-xs">Thabo Music Stream</h1>
+                    <p class="text-xxs text-purple-100 font-light">ระบบสตรีมมิงและประเมินคลังเพลง</p>
+                </div>
+            </div>
+
+            <!-- Navigation Menu (1 เมนู ต่อ 1 ไอคอนเท่านั้น) -->
+            <nav class="mt-3 px-2.5 space-y-1">
+                <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white bg-white/20 shadow-xs font-medium transition-all duration-200 hover:bg-white/25 group">
+                    <span class="material-icons nav-icon text-lg transition-transform group-hover:scale-110">dashboard</span>
+                    <span class="nav-text truncate">แดชบอร์ดภาพรวม</span>
+                </button>
+
+                <button onclick="navigateTo('player')" id="nav-player" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition-all duration-200 group">
+                    <span class="material-icons nav-icon text-lg transition-transform group-hover:scale-110">library_music</span>
+                    <span class="nav-text truncate">คลังเพลง & เครื่องเล่น</span>
+                </button>
+
+                <button onclick="navigateTo('datatables')" id="nav-datatables" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition-all duration-200 group">
+                    <span class="material-icons nav-icon text-lg transition-transform group-hover:scale-110">table_view</span>
+                    <span class="nav-text truncate">ฐานข้อมูลคลังเพลง (20 รายการ)</span>
+                </button>
+
+                <button onclick="navigateTo('forms')" id="nav-forms" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition-all duration-200 group">
+                    <span class="material-icons nav-icon text-lg transition-transform group-hover:scale-110">cloud_upload</span>
+                    <span class="nav-text truncate">บันทึกข้อมูลลง Google Sheet</span>
+                </button>
+
+                <button onclick="navigateTo('settings')" id="nav-settings" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition-all duration-200 group">
+                    <span class="material-icons nav-icon text-lg transition-transform group-hover:scale-110">settings</span>
+                    <span class="nav-text truncate">ตั้งค่าการเชื่อมต่อ Script</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Sidebar Bottom Status -->
+        <div id="sidebarFooter" class="p-3 m-2.5 rounded-xl bg-black/15 border border-white/10 text-center">
+            <div class="flex items-center justify-center gap-1.5 text-emerald-300 font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="nav-text text-xxs">ระบบออนไลน์พร้อมใช้งาน</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN WRAPPER (ใช้ margin-left ชิดขอบ Sidebar พอดี) -->
+    <div id="mainWrapper" class="md:ml-64 min-h-screen flex flex-col content-transition">
+        
+        <!-- TOP BAR -->
+        <header class="sticky top-0 z-30 h-14 bg-topbar-gradient text-white shadow-md px-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Hamburger Button -->
+                <button onclick="handleHamburgerClick()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition-all flex items-center justify-center focus:outline-none" title="ย่อ/ขยายเมนู">
+                    <span class="material-icons text-xl">menu</span>
+                </button>
+                <div>
+                    <h2 id="pageTitle" class="font-semibold text-sm md:text-base tracking-wide">แดชบอร์ดภาพรวมระบบ</h2>
+                    <p class="text-xxs text-purple-100 hidden sm:block">กลุ่มบริหารวิชาการ โรงเรียนท่าบ่อ</p>
+                </div>
+            </div>
+
+            <!-- Right User Profile & Dropdown -->
+            <div class="relative">
+                <button onclick="toggleUserDropdown()" class="flex items-center gap-2.5 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full transition-all border border-white/15 focus:outline-none">
+                    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-pink-400 to-indigo-300 flex items-center justify-center shadow-xs">
+                        <span class="material-icons text-white text-base">person</span>
+                    </div>
+                    <div class="text-left hidden sm:block">
+                        <div id="topUserName" class="font-medium text-xs leading-tight">อ.สมชาย รักดนตรี</div>
+                        <div class="text-xxs text-purple-200 leading-tight">ผู้ดูแลระบบ (Admin)</div>
+                    </div>
+                    <span class="material-icons text-sm text-purple-100">expand_more</span>
+                </button>
+
+                <!-- Dropdown Menu -->
+                <div id="userDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 text-slate-700 z-50 fade-in">
+                    <div class="px-3.5 py-2 border-b border-slate-100 sm:hidden">
+                        <p class="font-semibold text-xs text-slate-800">อ.สมชาย รักดนตรี</p>
+                        <p class="text-xxs text-slate-400">Admin</p>
+                    </div>
+                    <button onclick="openEditProfileModal()" class="w-full px-3.5 py-2 text-left text-xs hover:bg-purple-50 hover:text-purple-700 flex items-center gap-2 transition-colors">
+                        <span class="material-icons text-base text-purple-500">manage_accounts</span>
+                        แก้ไขโปรไฟล์
+                    </button>
+                    <button onclick="handleLogout()" class="w-full px-3.5 py-2 text-left text-xs hover:bg-rose-50 hover:text-rose-600 flex items-center gap-2 transition-colors">
+                        <span class="material-icons text-base text-rose-500">logout</span>
+                        ออกจากระบบ
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- CONTENT AREA (โทนสว่าง ยืดหดตาม Sidebar) -->
+        <main class="flex-1 p-4 md:p-5 w-full max-w-full">
+            
+            <!-- ==================== PAGE 1: DASHBOARD ==================== -->
+            <section id="page-dashboard" class="page-section space-y-5 fade-in">
+                <!-- Stat Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 hover:shadow-md transition-all flex items-center justify-between">
+                        <div>
+                            <p class="text-slate-400 text-xs">จำนวนเพลงในคลัง</p>
+                            <h3 id="statTotalSongs" class="text-xl font-bold text-slate-800 mt-1">20 เพลง</h3>
+                            <span class="inline-flex items-center text-xxs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full mt-1.5">
+                                <span class="material-icons text-xs mr-0.5">trending_up</span> +4 เพลงใหม่เดือนนี้
+                            </span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <span class="material-icons text-2xl">queue_music</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 hover:shadow-md transition-all flex items-center justify-between">
+                        <div>
+                            <p class="text-slate-400 text-xs">ยอดการสตรีมสะสม</p>
+                            <h3 id="statTotalPlays" class="text-xl font-bold text-slate-800 mt-1">18,450 ครั้ง</h3>
+                            <span class="inline-flex items-center text-xxs text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full mt-1.5">
+                                <span class="material-icons text-xs mr-0.5">headphones</span> เฉลี่ย 922 ครั้ง/เพลง
+                            </span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                            <span class="material-icons text-2xl">graphic_eq</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 hover:shadow-md transition-all flex items-center justify-between">
+                        <div>
+                            <p class="text-slate-400 text-xs">คะแนนประเมินคุณภาพเฉลี่ย</p>
+                            <h3 class="text-xl font-bold text-slate-800 mt-1">4.78 / 5.00</h3>
+                            <span class="inline-flex items-center text-xxs text-pink-600 bg-pink-50 px-2 py-0.5 rounded-full mt-1.5">
+                                <span class="material-icons text-xs mr-0.5">star</span> ระดับดีเยี่ยม
+                            </span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-pink-50 text-pink-600 flex items-center justify-center">
+                            <span class="material-icons text-2xl">stars</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 hover:shadow-md transition-all flex items-center justify-between">
+                        <div>
+                            <p class="text-slate-400 text-xs">ครูผู้สอน / ศิลปินในระบบ</p>
+                            <h3 class="text-xl font-bold text-slate-800 mt-1">12 ท่าน</h3>
+                            <span class="inline-flex items-center text-xxs text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full mt-1.5">
+                                <span class="material-icons text-xs mr-0.5">verified</span> ยืนยันตัวตนแล้ว
+                            </span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                            <span class="material-icons text-2xl">school</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row (มี div กำหนดความสูง h-80 ครอบ canvas ป้องกันกราฟยืด) -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="lg:col-span-2 bg-white rounded-2xl p-4 shadow-xs border border-slate-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h4 class="font-semibold text-sm text-slate-800">สถิติยอดการฟังเพลงแยกตามหมวดหมู่ (ครั้ง)</h4>
+                                <p class="text-xxs text-slate-400">ข้อมูลเปรียบเทียบรายแนวเพลงเพื่อการเรียนรู้และนันทนาการ</p>
+                            </div>
+                            <button onclick="renderCharts()" class="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                                <span class="material-icons text-sm">refresh</span> รีเฟรชกราฟ
+                            </button>
+                        </div>
+                        <!-- กรอบความสูงแน่นอน h-80 -->
+                        <div class="relative h-80 w-full">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-100">
+                        <div class="mb-3">
+                            <h4 class="font-semibold text-sm text-slate-800">สัดส่วนผลการประเมินสื่อเพลง</h4>
+                            <p class="text-xxs text-slate-400">จำแนกตามเกณฑ์คุณภาพเสียงและเนื้อหา</p>
+                        </div>
+                        <!-- กรอบความสูงแน่นอน h-80 -->
+                        <div class="relative h-80 w-full">
+                            <canvas id="doughnutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Access Banner -->
+                <div class="bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-2xl p-5 text-white shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+                            <span class="material-icons text-2xl">album</span>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm">ทดลองฟังเพลงเพื่อการศึกษาและดนตรีบรรเลงได้เลยตอนนี้!</h4>
+                            <p class="text-xs text-purple-100 mt-0.5">ระบบสังเคราะห์เสียงดนตรีในตัว พร้อมบันทึกผลการประเมินลง Google Sheets แบบ Real-time</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 shrink-0">
+                        <button onclick="navigateTo('player')" class="px-4 py-2 bg-white text-purple-700 font-semibold rounded-xl text-xs shadow-xs hover:bg-purple-50 transition-all flex items-center gap-1.5">
+                            <span class="material-icons text-base">play_circle</span> เปิดเครื่องเล่นเพลง
+                        </button>
+                        <button onclick="navigateTo('forms')" class="px-4 py-2 bg-purple-900/40 text-white border border-white/30 font-medium rounded-xl text-xs hover:bg-purple-900/60 transition-all flex items-center gap-1.5">
+                            <span class="material-icons text-base">edit_note</span> บันทึกข้อมูล
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== PAGE 2: MUSIC PLAYER & PLAYLIST ==================== -->
+            <section id="page-player" class="page-section hidden space-y-5 fade-in">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    
+                    <!-- Now Playing Card -->
+                    <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-100 flex flex-col items-center text-center justify-between">
+                        <div class="w-full flex justify-between items-center text-xxs text-slate-400 mb-2">
+                            <span class="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-600 font-medium">กำลังเล่นเพลง</span>
+                            <div id="equalizerAnim" class="flex items-end gap-1 h-4 paused">
+                                <span class="equalizer-bar"></span>
+                                <span class="equalizer-bar"></span>
+                                <span class="equalizer-bar"></span>
+                                <span class="equalizer-bar"></span>
+                            </div>
+                        </div>
+
+                        <!-- Album Art (Material Icon) -->
+                        <div id="albumCoverBox" class="w-40 h-40 rounded-3xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 shadow-lg flex items-center justify-center my-3 transition-transform duration-500">
+                            <span class="material-icons text-white text-6xl drop-shadow-md">music_note</span>
+                        </div>
+
+                        <div class="w-full">
+                            <h3 id="playerTitle" class="font-bold text-base text-slate-800 truncate">มาร์ชโรงเรียนท่าบ่อ (บรรเลง)</h3>
+                            <p id="playerArtist" class="text-xs text-slate-500 mt-0.5">วงโยธวาทิตโรงเรียนท่าบ่อ</p>
+                            <span id="playerGenre" class="inline-block mt-1.5 px-2.5 py-0.5 bg-slate-100 text-slate-600 rounded-full text-xxs">เพลงสถาบัน / มาร์ช</span>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="w-full mt-5">
+                            <input type="range" id="progressBar" value="0" min="0" max="100" oninput="seekAudio(this.value)" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-purple-600">
+                            <div class="flex justify-between text-xxs text-slate-400 mt-1">
+                                <span id="currentTimeText">00:00</span>
+                                <span id="durationTimeText">00:30</span>
+                            </div>
+                        </div>
+
+                        <!-- Controls -->
+                        <div class="flex items-center justify-center gap-4 my-4">
+                            <button onclick="prevTrack()" class="p-2.5 rounded-full bg-slate-100 hover:bg-purple-100 text-slate-700 hover:text-purple-700 transition-all">
+                                <span class="material-icons text-xl">skip_previous</span>
+                            </button>
+                            <button onclick="togglePlayPause()" id="playPauseBtn" class="w-12 h-12 rounded-full bg-gradient-to-r from-indigo-600 to-pink-500 text-white shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center justify-center">
+                                <span id="playPauseIcon" class="material-icons text-2xl">play_arrow</span>
+                            </button>
+                            <button onclick="nextTrack()" class="p-2.5 rounded-full bg-slate-100 hover:bg-purple-100 text-slate-700 hover:text-purple-700 transition-all">
+                                <span class="material-icons text-xl">skip_next</span>
+                            </button>
+                        </div>
+
+                        <!-- Volume Control -->
+                        <div class="w-full flex items-center gap-2 pt-3 border-t border-slate-100">
+                            <span class="material-icons text-slate-400 text-base">volume_up</span>
+                            <input type="range" id="volumeSlider" min="0" max="100" value="70" oninput="changeVolume(this.value)" class="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                            <span id="volumeLabel" class="text-xxs text-slate-500 w-8 text-right">70%</span>
+                        </div>
+                    </div>
+
+                    <!-- Playlist Box -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl p-5 shadow-xs border border-slate-100 flex flex-col">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div>
+                                <h4 class="font-semibold text-sm text-slate-800">รายการเพลงในเพลย์ลิสต์ (คลิกเพื่อเล่นเสียงทันที)</h4>
+                                <p class="text-xxs text-slate-400">ระบบสังเคราะห์ทำนองดนตรี Web Audio Synthesizer พร้อมใช้งานทุกเพลง</p>
+                            </div>
+                            <span class="text-xs font-medium text-purple-600 bg-purple-50 px-3 py-1 rounded-full self-start">ทั้งหมด 20 บทเพลง</span>
+                        </div>
+
+                        <div id="playlistContainer" class="mt-3 space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
+                            <!-- รายการเพลงจะถูกเรนเดอร์ด้วย JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== PAGE 3: TAILWIND DATATABLES (20 ITEMS) ==================== -->
+            <section id="page-datatables" class="page-section hidden space-y-4 fade-in">
+                <div class="bg-white rounded-2xl p-4 md:p-5 shadow-xs border border-slate-100 w-full">
+                    
+                    <!-- Header & Controls -->
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div>
+                            <h3 class="font-bold text-sm text-slate-800">ฐานข้อมูลคลังเพลงและสื่อการสอน (Tailwind DataTables)</h3>
+                            <p class="text-xxs text-slate-400">คลิกที่หัวคอลัมน์เพื่อเรียงลำดับข้อมูล (น้อยไปมาก / มากไปน้อย) และค้นหาแบบ Real-time</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- Search Input -->
+                            <div class="relative flex-1 sm:flex-initial">
+                                <span class="material-icons text-slate-400 text-base absolute left-3 top-1/2 -translate-y-1/2">search</span>
+                                <input type="text" id="dtSearchInput" onkeyup="handleDtSearch()" placeholder="ค้นหาชื่อเพลง, ศิลปิน, แนวเพลง..." class="w-full sm:w-60 pl-9 pr-3 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                            </div>
+
+                            <!-- Add Button -->
+                            <button onclick="openSongModal()" class="px-3.5 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-xl text-xs font-medium shadow-xs flex items-center gap-1.5 transition-all">
+                                <span class="material-icons text-base">add_circle</span> เพิ่มข้อมูลเพลง
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Responsive Table Wrapper -->
+                    <div class="overflow-x-auto mt-3 rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 select-none">
+                                    <th onclick="sortTable('id')" class="py-2.5 px-3 font-semibold cursor-pointer hover:bg-slate-200/70 transition-colors whitespace-nowrap">
+                                        <div class="flex items-center gap-1">รหัส <span id="sort-id" class="material-icons text-xs text-slate-400">unfold_more</span></div>
+                                    </th>
+                                    <th onclick="sortTable('title')" class="py-2.5 px-3 font-semibold cursor-pointer hover:bg-slate-200/70 transition-colors">
+                                        <div class="flex items-center gap-1">ชื่อบทเพลง <span id="sort-title" class="material-icons text-xs text-slate-400">unfold_more</span></div>
+                                    </th>
+                                    <th onclick="sortTable('artist')" class="py-2.5 px-3 font-semibold cursor-pointer hover:bg-slate-200/70 transition-colors">
+                                        <div class="flex items-center gap-1">ศิลปิน / ครูผู้จัดทำ <span id="sort-artist" class="material-icons text-xs text-slate-400">unfold_more</span></div>
+                                    </th>
+                                    <th onclick="sortTable('genre')" class="py-2.5 px-3 font-semibold cursor-pointer hover:bg-slate-200/70 transition-colors">
+                                        <div class="flex items-center gap-1">หมวดหมู่ <span id="sort-genre" class="material-icons text-xs text-slate-400">unfold_more</span></div>
+                                    </th>
+                                    <th onclick="sortTable('plays')" class="py-2.5 px-3 font-semibold cursor-pointer hover:bg-slate-200/70 transition-colors text-right">
+                                        <div class="flex items-center justify-end gap-1">ยอดฟัง <span id="sort-plays" class="material-icons text-xs text-slate-400">unfold_more</span></div>
+                                    </th>
+                                    <th onclick="sortTable('score')" class="py-2.5 px-3 font-semibold cursor-pointer hover:bg-slate-200/70 transition-colors text-center">
+                                        <div class="flex items-center justify-center gap-1">คะแนนประเมิน <span id="sort-score" class="material-icons text-xs text-slate-400">unfold_more</span></div>
+                                    </th>
+                                    <th class="py-2.5 px-3 font-semibold text-center whitespace-nowrap">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dtTableBody" class="divide-y divide-slate-100 bg-white text-slate-700">
+                                <!-- ข้อมูลจะถูกเรนเดอร์ด้วย JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination & Showing Info -->
+                    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-100">
+                        <div id="dtShowingInfo" class="text-xs text-slate-500">
+                            Showing 1 to 10 of 20 entries
+                        </div>
+                        <div id="dtPagination" class="flex items-center gap-1">
+                            <!-- ปุ่มเลขหน้า 1 2 3 และ Previous / Next -->
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- ==================== PAGE 4: FORMS & GOOGLE SHEETS JSONP ==================== -->
+            <section id="page-forms" class="page-section hidden space-y-5 fade-in">
+                
+                <!-- Sub-tabs สำหรับเลือกประเภทฟอร์ม -->
+                <div class="bg-white p-2 rounded-2xl shadow-xs border border-slate-100 flex flex-wrap gap-2">
+                    <button onclick="switchFormTab('admin')" id="tabBtn-admin" class="form-tab-btn flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs flex items-center justify-center gap-2 transition-all">
+                        <span class="material-icons text-base">admin_panel_settings</span> 1. ข้อมูลผู้ดูแลระบบ (Admin)
+                    </button>
+                    <button onclick="switchFormTab('teacher')" id="tabBtn-teacher" class="form-tab-btn flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-2 transition-all">
+                        <span class="material-icons text-base">person_pin</span> 2. ข้อมูลครู / ผู้สอนดนตรี
+                    </button>
+                    <button onclick="switchFormTab('evaluation')" id="tabBtn-evaluation" class="form-tab-btn flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-2 transition-all">
+                        <span class="material-icons text-base">fact_check</span> 3. ข้อมูลการประเมินสื่อเพลง
+                    </button>
+                </div>
+
+                <!-- FORM 1: ADMIN -->
+                <div id="formPanel-admin" class="form-panel bg-white rounded-2xl p-5 shadow-xs border border-slate-100 fade-in">
+                    <div class="border-b border-slate-100 pb-3 mb-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-sm text-indigo-700">แบบฟอร์มบันทึกข้อมูลผู้ดูแลระบบ (Admin)</h3>
+                            <p class="text-xxs text-slate-400">ส่งข้อมูลผ่าน JSONP ไปยังชีตชื่อ "Admin" (สร้างคอลัมน์อัตโนมัติหากยังไม่มี)</p>
+                        </div>
+                        <span class="material-icons text-indigo-500 text-2xl">security</span>
+                    </div>
+
+                    <form onsubmit="submitToGoogleSheet(event, 'Admin')" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผู้ดูแลระบบ <span class="text-rose-500">*</span></label>
+                            <input type="text" name="adminId" required placeholder="เช่น ADM-001" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อ-นามสกุล <span class="text-rose-500">*</span></label>
+                            <input type="text" name="fullName" required placeholder="ระบุชื่อและนามสกุล" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อผู้ใช้งาน (Username) <span class="text-rose-500">*</span></label>
+                            <input type="text" name="username" required placeholder="เช่น admin_thabo" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ระดับสิทธิ์การใช้งาน <span class="text-rose-500">*</span></label>
+                            <select name="role" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="Super Admin">Super Admin (ผู้ดูแลสูงสุด)</option>
+                                <option value="Content Manager">Content Manager (ผู้จัดการคลังเพลง)</option>
+                                <option value="Evaluator">Evaluator (กรรมการประเมิน)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">อีเมลติดต่อ <span class="text-rose-500">*</span></label>
+                            <input type="email" name="email" required placeholder="admin@thabo.ac.th" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">เบอร์โทรศัพท์</label>
+                            <input type="tel" name="phone" placeholder="08X-XXX-XXXX" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">หมายเหตุเพิ่มเติม</label>
+                            <textarea name="note" rows="2" placeholder="รายละเอียดหน้าที่รับผิดชอบ..." class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                        </div>
+                        <div class="md:col-span-2 flex justify-end gap-2 pt-2">
+                            <button type="reset" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition-all">ล้างข้อมูล</button>
+                            <button type="submit" class="px-5 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-xl text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-all">
+                                <span class="material-icons text-base">save</span> บันทึกข้อมูล Admin ลงชีต
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- FORM 2: TEACHER -->
+                <div id="formPanel-teacher" class="form-panel hidden bg-white rounded-2xl p-5 shadow-xs border border-slate-100 fade-in">
+                    <div class="border-b border-slate-100 pb-3 mb-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-sm text-purple-700">แบบฟอร์มบันทึกข้อมูลครู / ผู้สร้างสรรค์สื่อเพลง</h3>
+                            <p class="text-xxs text-slate-400">ส่งข้อมูลผ่าน JSONP ไปยังชีตชื่อ "Teachers" (สร้างคอลัมน์อัตโนมัติหากยังไม่มี)</p>
+                        </div>
+                        <span class="material-icons text-purple-500 text-2xl">school</span>
+                    </div>
+
+                    <form onsubmit="submitToGoogleSheet(event, 'Teachers')" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">รหัสประจำตัวครู <span class="text-rose-500">*</span></label>
+                            <input type="text" name="teacherId" required placeholder="เช่น TCH-101" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อ-นามสกุลครู <span class="text-rose-500">*</span></label>
+                            <input type="text" name="teacherName" required placeholder="เช่น นายดนตรี ศิลป์ไทย" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">กลุ่มสาระการเรียนรู้ <span class="text-rose-500">*</span></label>
+                            <select name="department" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                <option value="ศิลปะ (ดนตรี-นาฏศิลป์)">ศิลปะ (ดนตรี-นาฏศิลป์)</option>
+                                <option value="ภาษาไทย">ภาษาไทย</option>
+                                <option value="ภาษาต่างประเทศ">ภาษาต่างประเทศ</option>
+                                <option value="สังคมศึกษา ศาสนา และวัฒนธรรม">สังคมศึกษา ศาสนา และวัฒนธรรม</option>
+                                <option value="วิทยาศาสตร์และเทคโนโลยี">วิทยาศาสตร์และเทคโนโลยี</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">วิทยฐานะ / ตำแหน่ง</label>
+                            <select name="position" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                <option value="ครูผู้ช่วย">ครูผู้ช่วย</option>
+                                <option value="ครู">ครู</option>
+                                <option value="ครูชำนาญการ">ครูชำนาญการ</option>
+                                <option value="ครูชำนาญการพิเศษ">ครูชำนาญการพิเศษ</option>
+                                <option value="ครูเชี่ยวชาญ">ครูเชี่ยวชาญ</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ความเชี่ยวชาญด้านดนตรี / สื่อการสอน <span class="text-rose-500">*</span></label>
+                            <input type="text" name="specialty" required placeholder="เช่น ดนตรีสากล, ดนตรีพื้นบ้านอีสาน, การเรียบเรียงเสียงประสาน" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ผลงานเพลงเด่นที่เผยแพร่ในระบบ</label>
+                            <textarea name="featuredWorks" rows="2" placeholder="ระบุรายชื่อเพลงหรือสื่อการสอนที่รับผิดชอบ..." class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500 focus:border-purple-500"></textarea>
+                        </div>
+                        <div class="md:col-span-2 flex justify-end gap-2 pt-2">
+                            <button type="reset" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition-all">ล้างข้อมูล</button>
+                            <button type="submit" class="px-5 py-2 bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 text-white rounded-xl text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-all">
+                                <span class="material-icons text-base">save</span> บันทึกข้อมูลครูลงชีต
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- FORM 3: EVALUATION -->
+                <div id="formPanel-evaluation" class="form-panel hidden bg-white rounded-2xl p-5 shadow-xs border border-slate-100 fade-in">
+                    <div class="border-b border-slate-100 pb-3 mb-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-sm text-pink-600">แบบฟอร์มบันทึกผลการประเมินคุณภาพบทเพลงและสื่อเสียง</h3>
+                            <p class="text-xxs text-slate-400">ส่งข้อมูลผ่าน JSONP ไปยังชีตชื่อ "Evaluations" (สร้างคอลัมน์อัตโนมัติหากยังไม่มี)</p>
+                        </div>
+                        <span class="material-icons text-pink-500 text-2xl">rate_review</span>
+                    </div>
+
+                    <form onsubmit="submitToGoogleSheet(event, 'Evaluations')" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">เลือกบทเพลงที่ต้องการประเมิน <span class="text-rose-500">*</span></label>
+                            <select name="songTitle" id="evalSongSelect" required class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-pink-500 focus:border-pink-500">
+                                <!-- เติมตัวเลือกจากรายการเพลง 20 เพลง -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อผู้ประเมิน <span class="text-rose-500">*</span></label>
+                            <input type="text" name="evaluatorName" required value="อ.สมชาย รักดนตรี" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-pink-500 focus:border-pink-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">คะแนนคุณภาพเสียงและการบันทึก (1-5) <span class="text-rose-500">*</span></label>
+                            <select name="soundScore" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-pink-500 focus:border-pink-500">
+                                <option value="5">5 - ดีเยี่ยม (คมชัดสมบูรณ์)</option>
+                                <option value="4">4 - ดี (เสียงชัดเจน)</option>
+                                <option value="3">3 - ปานกลาง</option>
+                                <option value="2">2 - ควรปรับปรุง</option>
+                                <option value="1">1 - ต้องแก้ไข</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">คะแนนคุณค่าทางการศึกษา/เนื้อหา (1-5) <span class="text-rose-500">*</span></label>
+                            <select name="contentScore" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-pink-500 focus:border-pink-500">
+                                <option value="5">5 - ดีเยี่ยม (เหมาะสมกับการเรียนรู้มาก)</option>
+                                <option value="4">4 - ดี</option>
+                                <option value="3">3 - ปานกลาง</option>
+                                <option value="2">2 - ควรปรับปรุง</option>
+                                <option value="1">1 - ต้องแก้ไข</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ข้อเสนอแนะและผลการประเมินโดยรวม <span class="text-rose-500">*</span></label>
+                            <textarea name="comment" rows="3" required placeholder="ระบุข้อคิดเห็น จุดเด่น หรือข้อเสนอแนะในการพัฒนาสื่อเพลง..." class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-pink-500 focus:border-pink-500"></textarea>
+                        </div>
+                        <div class="md:col-span-2 flex justify-end gap-2 pt-2">
+                            <button type="reset" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition-all">ล้างข้อมูล</button>
+                            <button type="submit" class="px-5 py-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white rounded-xl text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-all">
+                                <span class="material-icons text-base">send</span> ส่งผลการประเมินลงชีต
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- ประวัติการส่งข้อมูลล่าสุดในเซสชันนี้ -->
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-100">
+                    <h4 class="font-semibold text-xs text-slate-700 mb-2 flex items-center gap-1.5">
+                        <span class="material-icons text-base text-emerald-500">history</span> บันทึกรายการส่งข้อมูลล่าสุด (Session Log)
+                    </h4>
+                    <div id="sessionLogList" class="text-xs text-slate-500 space-y-1.5">
+                        <p class="text-xxs text-slate-400 italic">ยังไม่มีรายการส่งข้อมูลใหม่ในรอบการใช้งานนี้</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== PAGE 5: SETTINGS (APPS SCRIPT & SHEET ID) ==================== -->
+            <section id="page-settings" class="page-section hidden space-y-4 fade-in">
+                <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-100 max-w-3xl">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100 mb-4">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <span class="material-icons text-xl">api</span>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-sm text-slate-800">ตั้งค่าการเชื่อมต่อ Google Apps Script & Google Sheet</h3>
+                            <p class="text-xxs text-slate-400">ระบุ URL ของ Web App (Deploy เป็น Anyone) และรหัส Sheet ID เพื่อเชื่อมต่อฐานข้อมูลจริง</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">App Script Web App URL :</label>
+                            <input type="url" id="configScriptUrl" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-indigo-500">
+                            <p class="text-xxs text-slate-400 mt-1">* นำโค้ด Code.gs ไปวางใน Google Apps Script แล้วกด Deploy -> New deployment -> Web app (Who has access: Anyone)</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Sheet ID :</label>
+                            <input type="text" id="configSheetId" placeholder="เช่น 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-indigo-500">
+                            <p class="text-xxs text-slate-400 mt-1">* คัดลอกรหัสจาก URL ของ Google Sheet ระหว่าง /d/ และ /edit</p>
+                        </div>
+
+                        <div class="pt-2 flex flex-wrap gap-2">
+                            <button onclick="saveApiConfig()" class="px-5 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-xs font-semibold shadow-xs hover:opacity-95 flex items-center gap-1.5">
+                                <span class="material-icons text-base">check_circle</span> บันทึกการตั้งค่า
+                            </button>
+                            <button onclick="testJsonpConnection()" class="px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-xs font-medium flex items-center gap-1.5">
+                                <span class="material-icons text-base">wifi_tethering</span> ทดสอบการเชื่อมต่อ JSONP
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="bg-white border-t border-slate-200/80 py-3 px-5 text-center text-xs text-slate-500">
+            © 2026 ระบบสตรีมมิงและจัดการคลังเพลงออนไลน์ กลุ่มบริหารวิชาการ โรงเรียนท่าบ่อ
+        </footer>
+    </div>
+
+    <!-- ==================== TAILWIND MODAL (ADD / EDIT SONG) ==================== -->
+    <div id="songModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+            <div class="bg-topbar-gradient px-5 py-3.5 text-white flex items-center justify-between">
+                <h3 id="modalTitle" class="font-bold text-sm flex items-center gap-2">
+                    <span class="material-icons text-lg">library_add</span> เพิ่มข้อมูลเพลงใหม่
+                </h3>
+                <button onclick="closeSongModal()" class="text-white/80 hover:text-white">
+                    <span class="material-icons text-lg">close</span>
+                </button>
+            </div>
+
+            <form id="songForm" onsubmit="saveSongData(event)" class="p-5 space-y-3.5">
+                <input type="hidden" id="editSongId">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อบทเพลง <span class="text-rose-500">*</span></label>
+                    <input type="text" id="modalSongTitle" required placeholder="ระบุชื่อเพลง" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">ศิลปิน / ครูผู้จัดทำ <span class="text-rose-500">*</span></label>
+                    <input type="text" id="modalSongArtist" required placeholder="ระบุชื่อศิลปินหรือครูผู้สอน" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">หมวดหมู่เพลง</label>
+                        <select id="modalSongGenre" class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500">
+                            <option value="เพลงสถาบัน">เพลงสถาบัน</option>
+                            <option value="ดนตรีพื้นบ้านอีสาน">ดนตรีพื้นบ้านอีสาน</option>
+                            <option value="สื่อการสอนดนตรี">สื่อการสอนดนตรี</option>
+                            <option value="บรรเลงผ่อนคลาย">บรรเลงผ่อนคลาย</option>
+                            <option value="เพลงไทยสากล">เพลงไทยสากล</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">คะแนนประเมิน (1-5)</label>
+                        <input type="number" step="0.1" min="1" max="5" id="modalSongScore" value="4.8" required class="w-full px-3 py-2 bg-white text-slate-900 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-purple-500">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeSongModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-xs font-semibold shadow-xs">บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. CONFIGURATION (ระบุ App Script & Sheet ID)
+        // ==========================================
+        let SCRIPT_URL = localStorage.getItem('thabo_script_url') || "ใส่_WEB_APP_URL_ที่นี่";
+        let SHEET_ID   = localStorage.getItem('thabo_sheet_id')   || "ใส่_SHEET_ID_ที่นี่";
+
+        // ==========================================
+        // 2. ข้อมูลตัวอย่าง 20 รายการ (Sample Dataset)
+        // ==========================================
+        let songsData = [
+            { id: 1, title: "มาร์ชโรงเรียนท่าบ่อ (บรรเลง)", artist: "วงโยธวาทิตโรงเรียนท่าบ่อ", genre: "เพลงสถาบัน", plays: 1850, score: 5.0, freq: 261.63 },
+            { id: 2, title: "ลำเพลินเจริญใจ", artist: "อ.พิณทอง สายอีสาน", genre: "ดนตรีพื้นบ้านอีสาน", plays: 1540, score: 4.9, freq: 293.66 },
+            { id: 3, title: "ทฤษฎีดนตรีสากลเบื้องต้น", artist: "อ.สมชาย รักดนตรี", genre: "สื่อการสอนดนตรี", plays: 1210, score: 4.8, freq: 329.63 },
+            { id: 4, title: "สายลมริมโขงยามเย็น", artist: "ชมรมดนตรีไทยท่าบ่อ", genre: "บรรเลงผ่อนคลาย", plays: 1420, score: 4.9, freq: 349.23 },
+            { id: 5, title: "รำวงมาตรฐาน 10 บทเพลง", artist: "กลุ่มสาระฯ ศิลปะ", genre: "สื่อการสอนดนตรี", plays: 980, score: 4.7, freq: 392.00 },
+            { id: 6, title: "เสียงแคนแทนใจ", artist: "อ.แคนชัย ม่วนซื่น", genre: "ดนตรีพื้นบ้านอีสาน", plays: 1320, score: 4.8, freq: 440.00 },
+            { id: 7, title: "เปียโนคลาสสิกเพื่อสมาธิ", artist: "อ.นภาลัย คีย์บอร์ด", genre: "บรรเลงผ่อนคลาย", plays: 1650, score: 5.0, freq: 493.88 },
+            { id: 8, title: "ท่องสูตรคูณทำนองแร็พ", artist: "อ.คณิต คิดสนุก", genre: "สื่อการสอนดนตรี", plays: 1120, score: 4.6, freq: 523.25 },
+            { id: 9, title: "แสงเทียนแห่งปัญญา", artist: "คณะประสานเสียงท่าบ่อ", genre: "เพลงสถาบัน", plays: 890, score: 4.8, freq: 277.18 },
+            { id: 10, title: "ลายโปงลางออนซอน", artist: "วงโปงลางเยาวชนท่าบ่อ", genre: "ดนตรีพื้นบ้านอีสาน", plays: 1490, score: 4.9, freq: 311.13 },
+            { id: 11, title: "จังหวะและการอ่านโน้ตสากล", artist: "อ.สมชาย รักดนตรี", genre: "สื่อการสอนดนตรี", plays: 760, score: 4.5, freq: 369.99 },
+            { id: 12, title: "ดาวเคียงเดือน (ขลุ่ยเพียงออ)", artist: "อ.วิชัย ขลุ่ยทิพย์", genre: "บรรเลงผ่อนคลาย", plays: 930, score: 4.7, freq: 415.30 },
+            { id: 13, title: "ก้าวไปด้วยกันชาวฟ้า-ขาว", artist: "สภานักเรียนโรงเรียนท่าบ่อ", genre: "เพลงไทยสากล", plays: 1050, score: 4.8, freq: 466.16 },
+            { id: 14, title: "สรภัญญะทำนองเสนาะ", artist: "ชุมนุมจริยธรรม", genre: "สื่อการสอนดนตรี", plays: 640, score: 4.7, freq: 261.63 },
+            { id: 15, title: "กีตาร์โปร่งริมฝั่งโขง", artist: "อ.ก้องภพ อะคูสติก", genre: "เพลงไทยสากล", plays: 870, score: 4.6, freq: 329.63 },
+            { id: 16, title: "เซิ้งบั้งไฟโก้", artist: "วงดนตรีพื้นเมือง", genre: "ดนตรีพื้นบ้านอีสาน", plays: 1190, score: 4.8, freq: 392.00 },
+            { id: 17, title: "ซิมโฟนีหมายเลข 9 (ฉบับย่อ)", artist: "วงออร์เคสตร้าเยาวชน", genre: "บรรเลงผ่อนคลาย", plays: 540, score: 4.9, freq: 440.00 },
+            { id: 18, title: "คำศัพท์ภาษาอังกฤษผ่านบทเพลง", artist: "กลุ่มสาระฯ ภาษาต่างประเทศ", genre: "สื่อการสอนดนตรี", plays: 910, score: 4.7, freq: 523.25 },
+            { id: 19, title: "มาร์ชกีฬาสีสามัคคี", artist: "วงโยธวาทิตโรงเรียนท่าบ่อ", genre: "เพลงสถาบัน", plays: 780, score: 4.6, freq: 293.66 },
+            { id: 20, title: "ราตรีประดับดาว (ระนาดเอก)", artist: "อ.สุนทร ระนาดทอง", genre: "บรรเลงผ่อนคลาย", plays: 820, score: 4.9, freq: 349.23 }
+        ];
+
+        // ==========================================
+        // 3. SIDEBAR COLLAPSE / EXPAND LOGIC
+        // ==========================================
+        let isSidebarCollapsed = false;
+
+        function handleHamburgerClick() {
+            // ตรวจสอบขนาดหน้าจอ: ถ้าเป็นมือถือ (< 768px) ให้เปิด/ปิด Drawer
+            if (window.innerWidth < 768) {
+                toggleMobileSidebar();
+                return;
+            }
+
+            // สำหรับหน้าจอเดสก์ท็อป (md ขึ้นไป) ย่อ/ขยาย Sidebar และปรับ Margin ของ Content Area
+            isSidebarCollapsed = !isSidebarCollapsed;
+            const sidebar = document.getElementById('sidebar');
+            const mainWrapper = document.getElementById('mainWrapper');
+            const logoContainer = document.getElementById('logoContainer');
+            const systemTitleBox = document.getElementById('systemTitleBox');
+            const navTexts = document.querySelectorAll('.nav-text');
+            const navItems = document.querySelectorAll('.nav-item');
+            const navIcons = document.querySelectorAll('.nav-icon');
+
+            if (isSidebarCollapsed) {
+                // ย่อ Sidebar เหลือ w-20
+                sidebar.classList.remove('w-64');
+                sidebar.classList.add('w-20');
+                
+                // ขยาย Content Area ชิดขอบ Sidebar (md:ml-20)
+                mainWrapper.classList.remove('md:ml-64');
+                mainWrapper.classList.add('md:ml-20');
+
+                // ปรับขนาดโลโก้ให้เล็กลงแต่คงสัดส่วน object-contain
+                logoContainer.classList.remove('w-14', 'h-14');
+                logoContainer.classList.add('w-10', 'h-10');
+
+                // ซ่อนชื่อระบบและชื่อเมนูที่เป็นตัวอักษร
+                systemTitleBox.classList.add('hidden');
+                navTexts.forEach(el => el.classList.add('hidden'));
+
+                // ปรับไอคอนให้อยู่กึ่งกลางและขยายขนาดใหญ่ขึ้นพอดีคอลัมน์
+                navItems.forEach(btn => {
+                    btn.classList.remove('px-3', 'gap-3');
+                    btn.classList.add('justify-center', 'px-0');
+                });
+                navIcons.forEach(icon => {
+                    icon.classList.remove('text-lg');
+                    icon.classList.add('text-2xl');
+                });
+            } else {
+                // ขยาย Sidebar กลับเป็น w-64
+                sidebar.classList.remove('w-20');
+                sidebar.classList.add('w-64');
+
+                // ปรับ Content Area กลับเป็น md:ml-64
+                mainWrapper.classList.remove('md:ml-20');
+                mainWrapper.classList.add('md:ml-64');
+
+                // คืนขนาดโลโก้
+                logoContainer.classList.remove('w-10', 'h-10');
+                logoContainer.classList.add('w-14', 'h-14');
+
+                // แสดงชื่อระบบและชื่อเมนู
+                systemTitleBox.classList.remove('hidden');
+                navTexts.forEach(el => el.classList.remove('hidden'));
+
+                // คืนค่าการจัดวางไอคอน
+                navItems.forEach(btn => {
+                    btn.classList.remove('justify-center', 'px-0');
+                    btn.classList.add('px-3', 'gap-3');
+                });
+                navIcons.forEach(icon => {
+                    icon.classList.remove('text-2xl');
+                    icon.classList.add('text-lg');
+                });
+            }
+
+            // สั่งให้ Chart.js ปรับขนาดตามพื้นที่ใหม่หลัง CSS Transition เสร็จสิ้น
+            setTimeout(() => {
+                if (barChartInstance) barChartInstance.resize();
+                if (doughnutChartInstance) doughnutChartInstance.resize();
+            }, 320);
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobileOverlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        // ==========================================
+        // 4. SPA NAVIGATION & TOPBAR DROPDOWN
+        // ==========================================
+        const pageTitles = {
+            dashboard: 'แดชบอร์ดภาพรวมระบบ',
+            player: 'คลังเพลง & เครื่องเล่นเพลงออนไลน์',
+            datatables: 'ฐานข้อมูลคลังเพลง (Tailwind DataTables)',
+            forms: 'บันทึกข้อมูลลง Google Sheets (JSONP)',
+            settings: 'ตั้งค่าการเชื่อมต่อ Apps Script'
+        };
+
+        function navigateTo(pageId) {
+            // ซ่อนทุกหน้า
+            document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
+            // แสดงหน้าที่เลือก
+            document.getElementById(`page-${pageId}`).classList.remove('hidden');
+            // อัปเดตหัวข้อ Top Bar
+            document.getElementById('pageTitle').textContent = pageTitles[pageId] || 'ระบบคลังเพลง';
+
+            // ไฮไลต์เมนู Active
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.classList.remove('bg-white/20', 'shadow-xs', 'font-medium', 'text-white');
+                btn.classList.add('text-white/85');
+            });
+            const activeBtn = document.getElementById(`nav-${pageId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-white/20', 'shadow-xs', 'font-medium', 'text-white');
+                activeBtn.classList.remove('text-white/85');
+            }
+
+            // ปิด Drawer บนมือถืออัตโนมัติ
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('mobileOverlay').classList.add('hidden');
+            }
+
+            // ถ้าเปิดหน้า Dashboard ให้วาดกราฟใหม่ป้องกันปัญหา Canvas
+            if (pageId === 'dashboard') {
+                renderCharts();
+            }
+        }
+
+        function toggleUserDropdown() {
+            document.getElementById('userDropdown').classList.toggle('hidden');
+        }
+
+        // ปิด Dropdown เมื่อคลิกพื้นที่อื่น
+        window.addEventListener('click', function(e) {
+            if (!e.target.closest('.relative')) {
+                const dd = document.getElementById('userDropdown');
+                if (dd && !dd.classList.contains('hidden')) {
+                    dd.classList.add('hidden');
+                }
+            }
+        });
+
+        function openEditProfileModal() {
+            document.getElementById('userDropdown').classList.add('hidden');
+            Swal.fire({
+                title: 'แก้ไขข้อมูลโปรไฟล์',
+                input: 'text',
+                inputLabel: 'ชื่อผู้ใช้งานที่แสดงบนระบบ',
+                inputValue: document.getElementById('topUserName').textContent,
+                showCancelButton: true,
+                confirmButtonText: 'บันทึก',
+                cancelButtonText: 'ยกเลิก',
+                confirmButtonColor: '#7e22ce'
+            }).then((result) => {
+                if (result.isConfirmed && result.value.trim() !== '') {
+                    document.getElementById('topUserName').textContent = result.value.trim();
+                    Swal.fire({ icon: 'success', title: 'อัปเดตโปรไฟล์สำเร็จ', timer: 1500, showConfirmButton: false });
+                }
+            });
+        }
+
+        function handleLogout() {
+            document.getElementById('userDropdown').classList.add('hidden');
+            Swal.fire({
+                title: 'ยืนยันการออกจากระบบ?',
+                text: 'คุณต้องการออกจากระบบจัดการคลังเพลงใช่หรือไม่',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'ออกจากระบบ',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ icon: 'success', title: 'ออกจากระบบเรียบร้อยแล้ว', timer: 1500, showConfirmButton: false });
+                }
+            });
+        }
+
+        // ==========================================
+        // 5. CHART.JS (ป้องกัน Memory Leak & กราฟยืด)
+        // ==========================================
+        let barChartInstance = null;
+        let doughnutChartInstance = null;
+
+        function renderCharts() {
+            // ทำลาย Instance เดิมก่อนสร้างใหม่เสมอ (ป้องกัน Memory Leak)
+            if (barChartInstance !== null) {
+                barChartInstance.destroy();
+                barChartInstance = null;
+            }
+            if (doughnutChartInstance !== null) {
+                doughnutChartInstance.destroy();
+                doughnutChartInstance = null;
+            }
+
+            // คำนวณยอดฟังรวมตามหมวดหมู่จากข้อมูลจริง
+            const genreTotals = {};
+            songsData.forEach(s => {
+                genreTotals[s.genre] = (genreTotals[s.genre] || 0) + Number(s.plays);
+            });
+
+            const barCtx = document.getElementById('barChart').getContext('2d');
+            barChartInstance = new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(genreTotals),
+                    datasets: [{
+                        label: 'ยอดการสตรีม (ครั้ง)',
+                        data: Object.values(genreTotals),
+                        backgroundColor: [
+                            'rgba(99, 102, 241, 0.85)',
+                            'rgba(168, 85, 247, 0.85)',
+                            'rgba(236, 72, 153, 0.85)',
+                            'rgba(59, 130, 246, 0.85)',
+                            'rgba(16, 185, 129, 0.85)'
+                        ],
+                        borderRadius: 8,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // สำคัญ: ใช้คู่กับ div h-80
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { family: 'Prompt', size: 11 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Prompt', size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            const doughnutCtx = document.getElementById('doughnutChart').getContext('2d');
+            doughnutChartInstance = new Chart(doughnutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['ดีเยี่ยม (4.8-5.0)', 'ดีมาก (4.5-4.7)', 'ปานกลาง (< 4.5)'],
+                    datasets: [{
+                        data: [
+                            songsData.filter(s => s.score >= 4.8).length,
+                            songsData.filter(s => s.score >= 4.5 && s.score < 4.8).length,
+                            songsData.filter(s => s.score < 4.5).length
+                        ],
+                        backgroundColor: ['#8b5cf6', '#ec4899', '#38bdf8'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // สำคัญ: ใช้คู่กับ div h-80
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { font: { family: 'Prompt', size: 11 }, padding: 15 }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 6. WEB AUDIO SYNTHESIZER MUSIC PLAYER
+        // ==========================================
+        let currentTrackIndex = 0;
+        let isPlaying = false;
+        let audioCtx = null;
+        let melodyInterval = null;
+        let progressInterval = null;
+        let trackElapsed = 0;
+        const trackDuration = 30; // จำลองความยาว 30 วินาทีต่อเพลง
+        let masterVolume = 0.7;
+
+        function renderPlaylist() {
+            const container = document.getElementById('playlistContainer');
+            container.innerHTML = songsData.map((song, idx) => {
+                const activeClass = (idx === currentTrackIndex) ? 'bg-purple-50 border-purple-200 text-purple-800' : 'bg-slate-50/70 hover:bg-slate-100 border-transparent text-slate-700';
+                return `
+                    <div onclick="selectAndPlayTrack(${idx})" class="flex items-center justify-between p-2.5 rounded-xl border ${activeClass} cursor-pointer transition-all group">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-8 h-8 rounded-lg ${idx === currentTrackIndex ? 'bg-gradient-to-r from-indigo-600 to-pink-500 text-white' : 'bg-white text-slate-500 shadow-2xs'} flex items-center justify-center shrink-0">
+                                <span class="material-icons text-base">${idx === currentTrackIndex && isPlaying ? 'pause' : 'play_arrow'}</span>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-semibold text-xs truncate">${song.id}. ${song.title}</p>
+                                <p class="text-xxs text-slate-400 truncate">${song.artist} • ${song.genre}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0 ml-2">
+                            <span class="text-xxs text-slate-400 hidden sm:inline">${song.plays.toLocaleString()} ครั้ง</span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 text-xxs font-medium">★ ${song.score}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function playSynthNote(baseFreq, step) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                // สร้างทำนอง Pentatonic สบายหูตามค่า baseFreq ของแต่ละเพลง
+                const scaleRatios = [1, 1.125, 1.25, 1.5, 1.667, 2, 1.5, 1.25];
+                const freq = baseFreq * scaleRatios[step % scaleRatios.length];
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+                gain.gain.setValueAtTime(masterVolume * 0.18, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.46);
+            } catch (err) {
+                console.warn('Web Audio API warning:', err);
+            }
+        }
+
+        function selectAndPlayTrack(index) {
+            currentTrackIndex = index;
+            trackElapsed = 0;
+            updatePlayerUI();
+            startPlayback();
+        }
+
+        function updatePlayerUI() {
+            const track = songsData[currentTrackIndex];
+            document.getElementById('playerTitle').textContent = track.title;
+            document.getElementById('playerArtist').textContent = track.artist;
+            document.getElementById('playerGenre').textContent = track.genre;
+            document.getElementById('progressBar').value = (trackElapsed / trackDuration) * 100;
+            document.getElementById('currentTimeText').textContent = formatTime(trackElapsed);
+            document.getElementById('durationTimeText').textContent = formatTime(trackDuration);
+            renderPlaylist();
+        }
+
+        function startPlayback() {
+            stopPlaybackIntervals();
+            isPlaying = true;
+            document.getElementById('playPauseIcon').textContent = 'pause';
+            document.getElementById('equalizerAnim').classList.remove('paused');
+            document.getElementById('albumCoverBox').classList.add('scale-105');
+
+            // เพิ่มยอดฟัง
+            songsData[currentTrackIndex].plays += 1;
+            updateDashboardStats();
+
+            let noteStep = 0;
+            const track = songsData[currentTrackIndex];
+            playSynthNote(track.freq, noteStep++);
+
+            melodyInterval = setInterval(() => {
+                playSynthNote(track.freq, noteStep++);
+            }, 500);
+
+            progressInterval = setInterval(() => {
+                trackElapsed++;
+                if (trackElapsed >= trackDuration) {
+                    nextTrack();
+                } else {
+                    document.getElementById('progressBar').value = (trackElapsed / trackDuration) * 100;
+                    document.getElementById('currentTimeText').textContent = formatTime(trackElapsed);
+                }
+            }, 1000);
+
+            renderPlaylist();
+        }
+
+        function pausePlayback() {
+            stopPlaybackIntervals();
+            isPlaying = false;
+            document.getElementById('playPauseIcon').textContent = 'play_arrow';
+            document.getElementById('equalizerAnim').classList.add('paused');
+            document.getElementById('albumCoverBox').classList.remove('scale-105');
+            renderPlaylist();
+        }
+
+        function stopPlaybackIntervals() {
+            if (melodyInterval) clearInterval(melodyInterval);
+            if (progressInterval) clearInterval(progressInterval);
+        }
+
+        function togglePlayPause() {
+            if (isPlaying) {
+                pausePlayback();
+            } else {
+                startPlayback();
+            }
+        }
+
+        function nextTrack() {
+            currentTrackIndex = (currentTrackIndex + 1) % songsData.length;
+            trackElapsed = 0;
+            updatePlayerUI();
+            if (isPlaying) startPlayback();
+        }
+
+        function prevTrack() {
+            currentTrackIndex = (currentTrackIndex - 1 + songsData.length) % songsData.length;
+            trackElapsed = 0;
+            updatePlayerUI();
+            if (isPlaying) startPlayback();
+        }
+
+        function seekAudio(val) {
+            trackElapsed = Math.floor((val / 100) * trackDuration);
+            document.getElementById('currentTimeText').textContent = formatTime(trackElapsed);
+        }
+
+        function changeVolume(val) {
+            masterVolume = val / 100;
+            document.getElementById('volumeLabel').textContent = `${val}%`;
+        }
+
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // ==========================================
+        // 7. TAILWIND DATATABLES (SORT, SEARCH, PAGINATION, CRUD)
+        // ==========================================
+        let dtCurrentPage = 1;
+        const dtRowsPerPage = 10;
+        let dtSearchQuery = '';
+        let dtSortColumn = 'id';
+        let dtSortAsc = true;
+
+        function renderDataTable() {
+            // 1. Filter
+            let filtered = songsData.filter(item => {
+                const q = dtSearchQuery.toLowerCase();
+                return item.title.toLowerCase().includes(q) ||
+                       item.artist.toLowerCase().includes(q) ||
+                       item.genre.toLowerCase().includes(q) ||
+                       String(item.id).includes(q);
+            });
+
+            // 2. Sort
+            filtered.sort((a, b) => {
+                let valA = a[dtSortColumn];
+                let valB = b[dtSortColumn];
+                if (typeof valA === 'string') {
+                    return dtSortAsc ? valA.localeCompare(valB, 'th') : valB.localeCompare(valA, 'th');
+                }
+                return dtSortAsc ? valA - valB : valB - valA;
+            });
+
+            // 3. Pagination Math
+            const totalItems = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / dtRowsPerPage));
+            if (dtCurrentPage > totalPages) dtCurrentPage = totalPages;
+
+            const startIdx = (dtCurrentPage - 1) * dtRowsPerPage;
+            const endIdx = Math.min(startIdx + dtRowsPerPage, totalItems);
+            const pageItems = filtered.slice(startIdx, endIdx);
+
+            // 4. Render Rows
+            const tbody = document.getElementById('dtTableBody');
+            if (pageItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">ไม่พบข้อมูลที่ค้นหา</td></tr>`;
+            } else {
+                tbody.innerHTML = pageItems.map(item => `
+                    <tr class="hover:bg-purple-50/40 transition-colors">
+                        <td class="py-2.5 px-3 font-medium text-slate-600">#${String(item.id).padStart(2, '0')}</td>
+                        <td class="py-2.5 px-3 font-semibold text-slate-800">${item.title}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${item.artist}</td>
+                        <td class="py-2.5 px-3">
+                            <span class="px-2.5 py-0.5 rounded-full text-xxs font-medium bg-indigo-50 text-indigo-700">${item.genre}</span>
+                        </td>
+                        <td class="py-2.5 px-3 text-right font-medium text-slate-700">${Number(item.plays).toLocaleString()}</td>
+                        <td class="py-2.5 px-3 text-center">
+                            <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold text-xxs">
+                                ★ ${Number(item.score).toFixed(1)}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="playFromTable(${item.id})" title="ฟังเพลงนี้" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors">
+                                    <span class="material-icons text-sm">play_arrow</span>
+                                </button>
+                                <button onclick="openSongModal(${item.id})" title="แก้ไข" class="p-1.5 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors">
+                                    <span class="material-icons text-sm">edit</span>
+                                </button>
+                                <button onclick="deleteSong(${item.id})" title="ลบ" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors">
+                                    <span class="material-icons text-sm">delete</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // 5. Render Showing x to x of x entries
+            const showingStart = totalItems === 0 ? 0 : startIdx + 1;
+            document.getElementById('dtShowingInfo').textContent = `Showing ${showingStart} to ${endIdx} of ${totalItems} entries`;
+
+            // 6. Render Pagination Buttons (Previous, 1, 2, 3..., Next)
+            const pagContainer = document.getElementById('dtPagination');
+            let pagHTML = `
+                <button onclick="changeDtPage(${dtCurrentPage - 1})" ${dtCurrentPage === 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs ${dtCurrentPage === 1 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100'}">
+                    Previous
+                </button>
+            `;
+
+            // แสดงเลขหน้า (บังคับให้เห็นเลขหน้า 1, 2, 3 ชัดเจนตามจำนวนหน้า)
+            for (let p = 1; p <= totalPages; p++) {
+                const activeBtn = (p === dtCurrentPage)
+                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-transparent font-semibold shadow-2xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100';
+                pagHTML += `
+                    <button onclick="changeDtPage(${p})" class="px-3 py-1 rounded-lg border text-xs transition-all ${activeBtn}">
+                        ${p}
+                    </button>
+                `;
+            }
+
+            pagHTML += `
+                <button onclick="changeDtPage(${dtCurrentPage + 1})" ${dtCurrentPage === totalPages ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs ${dtCurrentPage === totalPages ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100'}">
+                    Next
+                </button>
+            `;
+            pagContainer.innerHTML = pagHTML;
+
+            // อัปเดต Dropdown ในหน้าฟอร์มประเมิน
+            populateEvalSongDropdown();
+        }
+
+        function sortTable(col) {
+            if (dtSortColumn === col) {
+                dtSortAsc = !dtSortAsc;
+            } else {
+                dtSortColumn = col;
+                dtSortAsc = true;
+            }
+
+            // อัปเดตไอคอนลูกศรหัวตาราง
+            ['id', 'title', 'artist', 'genre', 'plays', 'score'].forEach(c => {
+                const el = document.getElementById(`sort-${c}`);
+                if (el) el.textContent = 'unfold_more';
+            });
+            const activeIcon = document.getElementById(`sort-${col}`);
+            if (activeIcon) {
+                activeIcon.textContent = dtSortAsc ? 'arrow_upward' : 'arrow_downward';
+            }
+
+            renderDataTable();
+        }
+
+        function handleDtSearch() {
+            dtSearchQuery = document.getElementById('dtSearchInput').value;
+            dtCurrentPage = 1;
+            renderDataTable();
+        }
+
+        function changeDtPage(page) {
+            dtCurrentPage = page;
+            renderDataTable();
+        }
+
+        function playFromTable(id) {
+            const idx = songsData.findIndex(s => s.id === id);
+            if (idx !== -1) {
+                navigateTo('player');
+                selectAndPlayTrack(idx);
+            }
+        }
+
+        // Modal Add / Edit
+        function openSongModal(id = null) {
+            const modal = document.getElementById('songModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (id) {
+                const song = songsData.find(s => s.id === id);
+                document.getElementById('modalTitle').innerHTML = `<span class="material-icons text-lg">edit</span> แก้ไขข้อมูลเพลง #${id}`;
+                document.getElementById('editSongId').value = song.id;
+                document.getElementById('modalSongTitle').value = song.title;
+                document.getElementById('modalSongArtist').value = song.artist;
+                document.getElementById('modalSongGenre').value = song.genre;
+                document.getElementById('modalSongScore').value = song.score;
+            } else {
+                document.getElementById('modalTitle').innerHTML = `<span class="material-icons text-lg">library_add</span> เพิ่มข้อมูลเพลงใหม่`;
+                document.getElementById('songForm').reset();
+                document.getElementById('editSongId').value = '';
+            }
+        }
+
+        function closeSongModal() {
+            const modal = document.getElementById('songModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveSongData(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editSongId').value;
+            const title = document.getElementById('modalSongTitle').value.trim();
+            const artist = document.getElementById('modalSongArtist').value.trim();
+            const genre = document.getElementById('modalSongGenre').value;
+            const score = parseFloat(document.getElementById('modalSongScore').value) || 4.5;
+
+            if (editId) {
+                const idx = songsData.findIndex(s => s.id === Number(editId));
+                if (idx !== -1) {
+                    songsData[idx] = { ...songsData[idx], title, artist, genre, score };
+                }
+                Swal.fire({ icon: 'success', title: 'แก้ไขข้อมูลเรียบร้อย', timer: 1400, showConfirmButton: false });
+            } else {
+                const newId = songsData.length > 0 ? Math.max(...songsData.map(s => s.id)) + 1 : 1;
+                songsData.push({
+                    id: newId,
+                    title,
+                    artist,
+                    genre,
+                    plays: Math.floor(Math.random() * 500) + 100,
+                    score,
+                    freq: 329.63
+                });
+                Swal.fire({ icon: 'success', title: 'เพิ่มข้อมูลเพลงสำเร็จ', timer: 1400, showConfirmButton: false });
+            }
+
+            closeSongModal();
+            renderDataTable();
+            renderPlaylist();
+            updateDashboardStats();
+        }
+
+        function deleteSong(id) {
+            Swal.fire({
+                title: 'ยืนยันการลบข้อมูล?',
+                text: `คุณต้องการลบรายการเพลงรหัส #${id} ออกจากตารางใช่หรือไม่`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'ใช่, ลบข้อมูล',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    songsData = songsData.filter(s => s.id !== id);
+                    renderDataTable();
+                    renderPlaylist();
+                    updateDashboardStats();
+                    Swal.fire({ icon: 'success', title: 'ลบข้อมูลเรียบร้อยแล้ว', timer: 1300, showConfirmButton: false });
+                }
+            });
+        }
+
+        function updateDashboardStats() {
+            document.getElementById('statTotalSongs').textContent = `${songsData.length} เพลง`;
+            const totalPlays = songsData.reduce((sum, item) => sum + Number(item.plays), 0);
+            document.getElementById('statTotalPlays').textContent = `${totalPlays.toLocaleString()} ครั้ง`;
+        }
+
+        // ==========================================
+        // 8. FORMS & JSONP GOOGLE SHEETS SUBMISSION
+        // ==========================================
+        function switchFormTab(tabName) {
+            document.querySelectorAll('.form-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`formPanel-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.form-tab-btn').forEach(btn => {
+                btn.classList.remove('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white', 'shadow-xs', 'font-semibold');
+                btn.classList.add('bg-slate-100', 'text-slate-600', 'font-medium');
+            });
+
+            const activeTab = document.getElementById(`tabBtn-${tabName}`);
+            activeTab.classList.remove('bg-slate-100', 'text-slate-600', 'font-medium');
+            activeTab.classList.add('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white', 'shadow-xs', 'font-semibold');
+        }
+
+        function populateEvalSongDropdown() {
+            const select = document.getElementById('evalSongSelect');
+            if (!select) return;
+            select.innerHTML = songsData.map(s => `<option value="${s.title}">${s.id}. ${s.title} (${s.artist})</option>`).join('');
+        }
+
+        function saveApiConfig() {
+            const urlVal = document.getElementById('configScriptUrl').value.trim();
+            const sheetVal = document.getElementById('configSheetId').value.trim();
+
+            SCRIPT_URL = urlVal || "ใส่_WEB_APP_URL_ที่นี่";
+            SHEET_ID = sheetVal || "ใส่_SHEET_ID_ที่นี่";
+
+            localStorage.setItem('thabo_script_url', SCRIPT_URL);
+            localStorage.setItem('thabo_sheet_id', SHEET_ID);
+
+            Swal.fire({
+                icon: 'success',
+                title: 'บันทึกการตั้งค่าสำเร็จ',
+                text: 'ระบบพร้อมส่งข้อมูลผ่าน JSONP ไปยัง Google Sheets แล้ว',
+                confirmButtonColor: '#6366f1'
+            });
+        }
+
+        function testJsonpConnection() {
+            if (!SCRIPT_URL.startsWith('http')) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'ยังไม่ได้ระบุ App Script URL',
+                    text: 'กรุณากรอก URL ของ Google Apps Script Web App ให้ถูกต้องก่อนทดสอบ',
+                    confirmButtonColor: '#6366f1'
+                });
+                return;
+            }
+            sendJsonpRequest({ action: 'ping', sheetName: 'Admin' }, () => {
+                Swal.fire({ icon: 'success', title: 'เชื่อมต่อ JSONP สำเร็จ!', text: 'Google Apps Script ตอบสนองปกติ' });
+            });
+        }
+
+        function submitToGoogleSheet(event, sheetName) {
+            event.preventDefault();
+            const form = event.target;
+            const formData = new FormData(form);
+            const payload = {
+                action: 'insert',
+                sheetName: sheetName,
+                sheetId: SHEET_ID
+            };
+
+            formData.forEach((value, key) => {
+                payload[key] = value;
+            });
+
+            // แสดง SweetAlert ขณะรอการบันทึก
+            Swal.fire({
+                title: 'กำลังบันทึกข้อมูล...',
+                text: `กำลังส่งข้อมูลส่วน "${sheetName}" ไปยัง Google Sheets ผ่าน JSONP`,
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            // ตรวจสอบว่าผู้ใช้ตั้งค่า URL จริงหรือยัง
+            if (!SCRIPT_URL || !SCRIPT_URL.startsWith('http')) {
+                // จำลองการทำงานกรณีผู้ใช้ยังไม่ได้ใส่ URL จริง เพื่อให้ทดสอบระบบได้ลื่นไหล
+                setTimeout(() => {
+                    appendSessionLog(sheetName, payload, 'จำลองการบันทึก (กรุณาระบุ App Script URL ในเมนูตั้งค่า)');
+                    form.reset();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'บันทึกข้อมูลสำเร็จ (โหมดทดสอบ)',
+                        html: `ข้อมูลส่วน <b>${sheetName}</b> ถูกประมวลผลเรียบร้อย<br><span class="text-xs text-slate-500">หากต้องการบันทึกลง Google Sheet จริง กรุณาใส่ Web App URL และ Sheet ID ในเมนู "ตั้งค่าการเชื่อมต่อ Script"</span>`,
+                        confirmButtonColor: '#7e22ce'
+                    });
+                }, 900);
+                return;
+            }
+
+            // ส่งข้อมูลจริงผ่าน JSONP (ไม่ใช้ iframe แก้ปัญหา Cross-Origin)
+            sendJsonpRequest(payload, (response) => {
+                if (response && response.status === 'success') {
+                    appendSessionLog(sheetName, payload, 'บันทึกลง Google Sheet สำเร็จ');
+                    form.reset();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'บันทึกข้อมูลสำเร็จ!',
+                        text: response.message || `จัดเก็บข้อมูลลงชีต ${sheetName} เรียบร้อยแล้ว`,
+                        confirmButtonColor: '#10b981'
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'เกิดข้อผิดพลาดในการบันทึก',
+                        text: (response && response.message) ? response.message : 'ไม่สามารถติดต่อ Google Apps Script ได้'
+                    });
+                }
+            });
+        }
+
+        // ฟังก์ชันส่ง JSONP โดยตรงด้วยการสร้าง <script> tag
+        function sendJsonpRequest(paramsObj, callback) {
+            const callbackName = 'jsonp_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+            const script = document.createElement('script');
+
+            // สร้าง Global Callback Function
+            window[callbackName] = function(data) {
+                delete window[callbackName];
+                if (script.parentNode) script.parentNode.removeChild(script);
+                callback(data);
+            };
+
+            // แปลง Object เป็น Query String
+            const queryParams = new URLSearchParams();
+            queryParams.append('callback', callbackName);
+            for (const key in paramsObj) {
+                if (Object.prototype.hasOwnProperty.call(paramsObj, key)) {
+                    queryParams.append(key, paramsObj[key]);
+                }
+            }
+
+            script.src = `${SCRIPT_URL}?${queryParams.toString()}`;
+            script.onerror = function() {
+                delete window[callbackName];
+                if (script.parentNode) script.parentNode.removeChild(script);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'การเชื่อมต่อ JSONP ล้มเหลว',
+                    text: 'กรุณาตรวจสอบ Web App URL หรือสิทธิ์การเข้าถึง (Anyone) ใน Google Apps Script'
+                });
+            };
+
+            document.body.appendChild(script);
+        }
+
+        function appendSessionLog(sheetName, data, statusText) {
+            const logBox = document.getElementById('sessionLogList');
+            if (logBox.querySelector('.italic')) {
+                logBox.innerHTML = '';
+            }
+            const timeStr = new Date().toLocaleTimeString('th-TH');
+            const summary = Object.values(data).slice(3, 5).join(' - ');
+            const itemHTML = `
+                <div class="flex items-center justify-between p-2 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                    <div>
+                        <span class="font-semibold text-emerald-800">[ชีต: ${sheetName}]</span> 
+                        <span class="text-slate-700">${summary}</span>
+                    </div>
+                    <span class="text-xxs text-emerald-600 font-medium">${statusText} (${timeStr})</span>
+                </div>
+            `;
+            logBox.insertAdjacentHTML('afterbegin', itemHTML);
+        }
+
+        // ==========================================
+        // 9. INITIALIZATION ON WINDOW LOAD
+        // ==========================================
+        window.onload = function() {
+            // โหลดค่า Config ลงช่อง Input หน้า Settings
+            if (SCRIPT_URL !== "ใส่_WEB_APP_URL_ที่นี่") {
+                document.getElementById('configScriptUrl').value = SCRIPT_URL;
+            }
+            if (SHEET_ID !== "ใส่_SHEET_ID_ที่นี่") {
+                document.getElementById('configSheetId').value = SHEET_ID;
+            }
+
+            renderCharts();
+            renderPlaylist();
+            renderDataTable();
+            updateDashboardStats();
+        };
+    </script>
+</body>
+</html>
